@@ -1,0 +1,179 @@
+import { useState, useEffect } from 'react';
+import { ChevronLeft, ChevronRight, Download, Save, X } from 'lucide-react';
+import { Streamdown } from 'streamdown';
+import { ArchivedBook, saveBook } from '@/utils/archiveDB';
+import { calculateWordCount } from '@/utils/contentGenerator';
+
+interface EbookViewerProps {
+  content: string;
+  title: string;
+  topic: string;
+  ageGroup: string;
+  language: string;
+  style: string;
+  complexity: string;
+  visualLevel: string;
+  contentLength: string;
+  region: string;
+  childName?: string;
+  onClose?: () => void;
+  onSave?: (book: ArchivedBook) => void;
+}
+
+export default function EbookViewer({
+  content,
+  title,
+  topic,
+  ageGroup,
+  language,
+  style,
+  complexity,
+  visualLevel,
+  contentLength,
+  region,
+  childName,
+  onClose,
+  onSave,
+}: EbookViewerProps) {
+  const [currentPage, setCurrentPage] = useState(0);
+  const [isSaved, setIsSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [pages, setPages] = useState<string[]>([]);
+
+  // Split content into pages
+  useEffect(() => {
+    const pageArray = content.split('---').map((page) => page.trim());
+    setPages(pageArray);
+  }, [content]);
+
+  const handleSaveToArchive = async () => {
+    try {
+      setIsSaving(true);
+      const wordCount = calculateWordCount(content);
+      const book: ArchivedBook = {
+        id: crypto.randomUUID(),
+        title,
+        topic,
+        ageGroup,
+        language,
+        style,
+        complexity,
+        visualLevel,
+        contentLength,
+        region,
+        childName,
+        createdAt: new Date().toISOString(),
+        content,
+        wordCount,
+      };
+
+      await saveBook(book);
+      setIsSaved(true);
+      onSave?.(book);
+
+      // Reset saved state after 2 seconds
+      setTimeout(() => setIsSaved(false), 2000);
+    } catch (error) {
+      console.error('Failed to save book:', error);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDownload = () => {
+    // TODO: Implement PDF/EPUB download
+    console.log('Download not yet implemented');
+  };
+
+  const currentPageContent = pages[currentPage] || '';
+  const totalPages = pages.length;
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl h-[90vh] flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+          <div className="flex-1">
+            <h2 className="text-2xl font-bold text-gray-900">{title}</h2>
+            <p className="text-sm text-gray-600 mt-1">
+              Sayfa {currentPage + 1} / {totalPages}
+            </p>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleDownload}
+              className="p-2 hover:bg-gray-100 rounded-lg transition-colors duration-200"
+              title="İndir"
+            >
+              <Download className="w-5 h-5 text-gray-600" />
+            </button>
+
+            <button
+              onClick={handleSaveToArchive}
+              disabled={isSaving || isSaved}
+              className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 ${
+                isSaved
+                  ? 'bg-green-100 text-green-900'
+                  : 'bg-blue-600 hover:bg-blue-700 text-white'
+              }`}
+            >
+              {isSaved ? (
+                <>
+                  <span>✅</span>
+                  <span>Kaydedildi</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" />
+                  <span>Arşive Kaydet</span>
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={onClose}
+              className="p-2 hover:bg-gray-100 rounded-lg transition-colors duration-200"
+              title="Kapat"
+            >
+              <X className="w-5 h-5 text-gray-600" />
+            </button>
+          </div>
+        </div>
+
+        {/* Content Area */}
+        <div className="flex-1 overflow-y-auto px-8 py-6">
+          <div className="max-w-2xl mx-auto prose prose-sm max-w-none">
+            <Streamdown>{currentPageContent}</Streamdown>
+          </div>
+        </div>
+
+        {/* Navigation */}
+        <div className="flex items-center justify-between px-6 py-4 border-t border-gray-200 bg-gray-50">
+          <button
+            onClick={() => setCurrentPage(Math.max(0, currentPage - 1))}
+            disabled={currentPage === 0}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-gray-300 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            Önceki
+          </button>
+
+          <div className="text-sm text-gray-600">
+            {currentPage + 1} / {totalPages}
+          </div>
+
+          <button
+            onClick={() => setCurrentPage(Math.min(totalPages - 1, currentPage + 1))}
+            disabled={currentPage === totalPages - 1}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-gray-300 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+          >
+            Sonraki
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

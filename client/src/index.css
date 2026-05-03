@@ -43,6 +43,14 @@
 }
 
 :root {
+  /* PediBook AI Color Palette */
+  --pedi-primary: oklch(0.235 0.015 65);      /* #0A2A43 - Koyu Mavi-Yeşil */
+  --pedi-secondary: oklch(0.623 0.214 259.815); /* #5AB9EA - Açık Mavi */
+  --pedi-accent: oklch(0.8 0.15 65);          /* #CFAF6E - Altın */
+  --pedi-background: oklch(1 0 0);            /* #FFFFFF - Beyaz */
+  --pedi-foreground: oklch(0.235 0.015 65);   /* #1F2937 - Koyu Gri */
+  --pedi-light-gray: oklch(0.967 0.001 286.375); /* #F3F4F6 - Açık Gri */
+  
   --primary: var(--color-blue-700);
   --primary-foreground: var(--color-blue-50);
   --sidebar-primary: var(--color-blue-600);

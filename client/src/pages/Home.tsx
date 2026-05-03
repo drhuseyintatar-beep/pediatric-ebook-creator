@@ -1,25 +1,73 @@
-import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
-import { Streamdown } from 'streamdown';
+import { useState, useCallback } from 'react';
+import Header from '@/components/Header';
+import Dashboard from '@/components/Dashboard';
+import Archive from '@/components/Archive';
+import EbookCreator from '@/components/EbookCreator';
+import { ToastContainer, useToast } from '@/components/Toast';
+import { ArchivedBook } from '@/utils/archiveDB';
+import { ContentGenerationParams } from '@/utils/contentGenerator';
 
 /**
- * All content in this page are only for example, replace with your own feature implementation
- * When building pages, remember your instructions in Frontend Best Practices, Design Guide and Common Pitfalls
+ * Home Page - Main entry point for PediBook AI
+ * Combines Header, Dashboard, Archive, and EbookCreator components
  */
 export default function Home() {
-  // If theme is switchable in App.tsx, we can implement theme toggling like this:
-  // const { theme, toggleTheme } = useTheme();
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [creatorOpen, setCreatorOpen] = useState(false);
+  const [creatorFilters, setCreatorFilters] = useState<ContentGenerationParams | undefined>();
+  const [creatorTopic, setCreatorTopic] = useState<string | undefined>();
+  const [bookCount, setBookCount] = useState(0);
+  const [selectedBook, setSelectedBook] = useState<ArchivedBook | null>(null);
+  const { toasts, addToast, removeToast } = useToast();
+
+  const handleCreateEbook = useCallback((filters: ContentGenerationParams, topic: string) => {
+    setCreatorFilters(filters);
+    setCreatorTopic(topic);
+    setCreatorOpen(true);
+  }, []);
+
+  const handleViewBook = useCallback((book: ArchivedBook) => {
+    setSelectedBook(book);
+    setArchiveOpen(false);
+    addToast(`Kitap açılıyor: ${book.title}`, 'info');
+  }, [addToast]);
+
+  const handleBookCreated = useCallback((book: ArchivedBook) => {
+    setBookCount((prev) => prev + 1);
+    addToast('✅ Kitap arşive kaydedildi!', 'success');
+  }, [addToast]);
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen bg-white">
+      {/* Header */}
+      <Header
+        bookCount={bookCount}
+        onArchiveClick={() => setArchiveOpen(true)}
+      />
+
+      {/* Main Content */}
       <main>
-        {/* Example: lucide-react for icons */}
-        <Loader2 className="animate-spin" />
-        Example Page
-        {/* Example: Streamdown for markdown rendering */}
-        <Streamdown>Any **markdown** content</Streamdown>
-        <Button variant="default">Example Button</Button>
+        <Dashboard onCreateEbook={handleCreateEbook} />
       </main>
+
+      {/* Archive Panel */}
+      <Archive
+        isOpen={archiveOpen}
+        onClose={() => setArchiveOpen(false)}
+        onViewBook={handleViewBook}
+      />
+
+      {/* E-Book Creator */}
+      <EbookCreator
+        isOpen={creatorOpen}
+        onClose={() => setCreatorOpen(false)}
+        initialFilters={creatorFilters}
+        initialTopic={creatorTopic}
+        onBookCreated={handleBookCreated}
+      />
+
+      {/* Toast Notifications */}
+      <ToastContainer toasts={toasts} onRemoveToast={removeToast} />
     </div>
   );
 }
