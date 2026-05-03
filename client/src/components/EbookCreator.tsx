@@ -1,8 +1,9 @@
 import { useState, useCallback } from 'react';
 import { Loader2, X } from 'lucide-react';
 import EbookViewer from './EbookViewer';
-import { generateEbookContent, generateBookTitle, ContentGenerationParams } from '@/utils/contentGenerator';
+import { ContentGenerationParams } from '@/utils/contentGenerator';
 import { ArchivedBook } from '@/utils/archiveDB';
+import { trpc } from '@/lib/trpc';
 
 interface EbookCreatorProps {
   isOpen: boolean;
@@ -38,6 +39,7 @@ export default function EbookCreator({
   };
 
   const [filters, setFilters] = useState<ContentGenerationParams>(defaultFilters);
+  const generateContentMutation = trpc.content.generate.useMutation();
 
   const handleGenerateEbook = useCallback(async () => {
     if (!topic.trim()) {
@@ -49,33 +51,29 @@ export default function EbookCreator({
       setIsGenerating(true);
       setError(null);
 
-      // Simulate API call delay
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-
-      const params: ContentGenerationParams = {
-        ...filters,
+      // Gerçek AI API'yi çağır
+      const result = await generateContentMutation.mutateAsync({
         topic,
-      };
+        language: filters.language,
+        style: filters.style,
+        ageGroup: filters.ageGroup,
+        complexity: filters.complexity,
+        contentLength: filters.contentLength,
+      });
 
-      // Generate content
-      const content = generateEbookContent(params, topic);
-      const title = generateBookTitle(topic, params);
-
-      setGeneratedContent(content);
-      setGeneratedTitle(title);
+      setGeneratedContent(result.content);
+      setGeneratedTitle(result.title);
     } catch (err) {
       setError('E-kitap oluşturulurken bir hata oluştu. Lütfen tekrar deneyin.');
       console.error('Error generating e-book:', err);
     } finally {
       setIsGenerating(false);
     }
-  }, [topic, filters]);
+  }, [topic, filters, generateContentMutation]);
 
   const handleBookSaved = useCallback(
     (book: ArchivedBook) => {
       onBookCreated?.(book);
-      // Optionally close the creator after saving
-      // onClose();
     },
     [onBookCreated]
   );

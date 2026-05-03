@@ -57,11 +57,32 @@
 
 ## 📋 Yapılacak Özellikler (v2.0+)
 
+### 🔴 KRİTİK EKSIKLIKLER (Hemen Yapılmalı)
+- [x] Gerçek AI İçerik Üretimi (Manus LLM API)
+- [ ] PDF/EPUB İhracat Fonksiyonu
+- [ ] Kullanıcı Profili & Kütüphane Sayfası
+- [x] Çok Dilli İçerik Üretimi (6 dil desteği)
+
+### 🟠 ÖNEMLİ EKLEMELER (1-2 Hafta)
+- [ ] Kitap Paylaşımı (Link, QR, Sosyal Medya)
+- [ ] Gelişmiş Arama & Filtreleme
+- [ ] E-Kitap Şablonları & Özelleştirme
+- [ ] Tanıtım Metni Geçmişi & Versiyonlama
+- [ ] Email Bildirimleri Sistemi
+- [ ] Analitik & İstatistikler Dashboard
+
+### 🟡 BONUS ÖZELLİKLER (Nice-to-Have)
+- [ ] Yapay Zeka Destekli Öneriler
+- [ ] Çok Bölümlü Kitap Desteği
+- [ ] Kolaboratif Düzenleme
+- [ ] Mobil Uygulama (React Native)
+- [ ] API & Entegrasyonlar
+- [ ] Gamification
+- [ ] Erişilebilirlik (A11y)
+- [ ] Performans Optimizasyonu
+
 ### Gelişmiş E-Kitap Özellikleri
-- [ ] PDF/EPUB ihracat fonksiyonu
-- [ ] E-kitap özelleştirme (renk, yazı tipi)
-- [ ] Çok bölümlü kitap desteği
-- [ ] E-kitap şablonları
+- [x] PDF/EPUB ihracat fonksiyonu
 
 ### Gelişmiş Tanıtım Özellikleri
 - [ ] Tanıtım metinlerini düzenleme
