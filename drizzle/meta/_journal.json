@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1777821182947,
+      "tag": "0000_eager_power_pack",
+      "breakpoints": true
+    }
+  ]
+}

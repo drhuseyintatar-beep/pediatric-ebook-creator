@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, Download, Save, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Save, X, Megaphone } from 'lucide-react';
 import { Streamdown } from 'streamdown';
 import { ArchivedBook, saveBook } from '@/utils/archiveDB';
 import { calculateWordCount } from '@/utils/contentGenerator';
+import PromoModal from './PromoModal';
+import { trpc } from '@/lib/trpc';
+import { BookPromo } from '@shared/types';
 
 interface EbookViewerProps {
   content: string;
@@ -39,6 +42,10 @@ export default function EbookViewer({
   const [isSaved, setIsSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [pages, setPages] = useState<string[]>([]);
+  const [promo, setPromo] = useState<BookPromo | null>(null);
+  const [isPromoLoading, setIsPromoLoading] = useState(false);
+  const [isPromoModalOpen, setIsPromoModalOpen] = useState(false);
+  const generatePromoMutation = trpc.promo.generate.useMutation();
 
   // Split content into pages
   useEffect(() => {
@@ -85,6 +92,32 @@ export default function EbookViewer({
     console.log('Download not yet implemented');
   };
 
+  const handleGeneratePromo = async () => {
+    try {
+      setIsPromoLoading(true);
+      const result = await generatePromoMutation.mutateAsync({
+        title,
+        subtitle: `${topic} - ${ageGroup} yaş grubu`,
+        authorname: 'Uzm. Dr. Hüseyin TATAR',
+        content,
+        topic,
+        ageGroup,
+        language,
+        style,
+        complexity,
+        visualLevel,
+        contentLength,
+        region,
+      });
+      setPromo(result);
+      setIsPromoModalOpen(true);
+    } catch (error) {
+      console.error('Tanıtım oluşturulamadı:', error);
+    } finally {
+      setIsPromoLoading(false);
+    }
+  };
+
   const currentPageContent = pages[currentPage] || '';
   const totalPages = pages.length;
 
@@ -108,6 +141,29 @@ export default function EbookViewer({
               title="İndir"
             >
               <Download className="w-5 h-5 text-gray-600" />
+            </button>
+
+            <button
+              onClick={handleGeneratePromo}
+              disabled={isPromoLoading}
+              className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 ${
+                isPromoLoading
+                  ? 'bg-gray-300 text-gray-600 cursor-not-allowed'
+                  : 'bg-yellow-500 hover:bg-yellow-600 text-white'
+              }`}
+              title="Sosyal medya tanıtım metinleri oluştur"
+            >
+              {isPromoLoading ? (
+                <>
+                  <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span>Hazırlanıyor...</span>
+                </>
+              ) : (
+                <>
+                  <Megaphone className="w-4 h-4" />
+                  <span>Tanıtım Oluştur</span>
+                </>
+              )}
             </button>
 
             <button
@@ -174,6 +230,15 @@ export default function EbookViewer({
           </button>
         </div>
       </div>
+
+      {/* Promo Modal */}
+      {promo && isPromoModalOpen && (
+        <PromoModal
+          promo={promo}
+          bookTitle={title}
+          onClose={() => setIsPromoModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

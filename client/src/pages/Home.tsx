@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { useAuth } from "@/_core/hooks/useAuth";
 import Header from '@/components/Header';
 import Dashboard from '@/components/Dashboard';
 import Archive from '@/components/Archive';
@@ -6,12 +7,18 @@ import EbookCreator from '@/components/EbookCreator';
 import { ToastContainer, useToast } from '@/components/Toast';
 import { ArchivedBook } from '@/utils/archiveDB';
 import { ContentGenerationParams } from '@/utils/contentGenerator';
+import { getLoginUrl } from "@/const";
 
 /**
  * Home Page - Main entry point for PediBook AI
  * Combines Header, Dashboard, Archive, and EbookCreator components
+ * Integrated with backend authentication
  */
 export default function Home() {
+  // Auth state from backend
+  const { user, loading, isAuthenticated, logout } = useAuth();
+
+  // PediBook state management
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [creatorOpen, setCreatorOpen] = useState(false);
   const [creatorFilters, setCreatorFilters] = useState<ContentGenerationParams | undefined>();
@@ -36,6 +43,18 @@ export default function Home() {
     setBookCount((prev) => prev + 1);
     addToast('✅ Kitap arşive kaydedildi!', 'success');
   }, [addToast]);
+
+  // Show loading state while checking authentication
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin inline-block w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full mb-4"></div>
+          <p className="text-gray-600">Yükleniyor...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-white">
