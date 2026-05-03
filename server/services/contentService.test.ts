@@ -24,7 +24,8 @@ describe("ContentService", () => {
         contentLength: "medium",
       });
 
-      expect(result).toBe(mockContent);
+      expect(result).toContain(mockContent);
+      expect(result).toContain("İçindekiler");
       expect(llmModule.invokeLLM).toHaveBeenCalled();
     });
 
@@ -43,7 +44,8 @@ describe("ContentService", () => {
         contentLength: "long",
       });
 
-      expect(result).toBe(mockContent);
+      expect(result).toContain(mockContent);
+      expect(result).toContain("Table of Contents");
     });
 
     it("should throw error on invalid LLM response", async () => {

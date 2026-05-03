@@ -64,6 +64,8 @@
 - [x] Çok Dilli İçerik Üretimi (6 dil desteği)
 - [x] Arşiv Kitapları Gösterme Hatası Düzeltildi
 - [x] İndir Butonu Uygulandı
+- [x] İçindekiler Sayfası Eklendi
+- [x] Dinamik İçerik Uzunluğu (short/medium/long)
 
 ### 🟠 ÖNEMLİ EKLEMELER (1-2 Hafta)
 - [ ] Kitap Paylaşımı (Link, QR, Sosyal Medya)
@@ -131,3 +133,10 @@
 - AAP, WHO, TND rehberlerine dayalı içerik
 - Tüm içerik şefkatli ve bilimsel dil ile yazılmaktadır
 - Responsive tasarım tüm cihazlarda test edilmiştir
+
+## 🔧 Acil Düzeltmeler (v4.1)
+- [ ] OpenAI API key entegrasyonu (OPENAI_API_KEY env variable)
+- [ ] ContentService'i OpenAI API'ye bağla (Manus LLM'den geç)
+- [ ] İçerik uzunluğu parametresine göre dinamik prompt (short/medium/long)
+- [ ] İçindekiler (TOC) sayfası oluştur
+- [ ] Kitap başına TOC ekle (markdown format)

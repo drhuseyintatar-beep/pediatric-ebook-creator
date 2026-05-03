@@ -67,12 +67,24 @@ const COMPLEXITY_LEVELS: Record<string, string> = {
 };
 
 /**
- * İçerik uzunluğu rehberi
+ * İçerik uzunluğu rehberi - DINAMIK
  */
-const CONTENT_LENGTH_GUIDE: Record<string, string> = {
-  short: "Kısa ve öz. 3-5 sayfa. Temel bilgiler.",
-  medium: "Orta uzunlukta. 10-15 sayfa. Kapsamlı ama kısa.",
-  long: "Uzun ve detaylı. 20-30 sayfa. Çok kapsamlı.",
+const CONTENT_LENGTH_GUIDE: Record<string, { words: number; sections: number; description: string }> = {
+  short: { 
+    words: 1500, 
+    sections: 5,
+    description: "Kısa ve öz. 3-5 sayfa. Temel bilgiler. Hızlı okuma için ideal."
+  },
+  medium: { 
+    words: 3000, 
+    sections: 8,
+    description: "Orta uzunlukta. 10-15 sayfa. Kapsamlı ama kısa. Dengeli içerik."
+  },
+  long: { 
+    words: 5000, 
+    sections: 12,
+    description: "Uzun ve detaylı. 20-30 sayfa. Çok kapsamlı. Derinlemesine bilgi."
+  },
 };
 
 interface ContentGenerationInput {
@@ -85,7 +97,7 @@ interface ContentGenerationInput {
 }
 
 /**
- * Gerçek AI API ile e-kitap içerik oluştur
+ * Gerçek AI API ile e-kitap içerik oluştur (Manus LLM)
  */
 export async function generateContentWithAI(
   input: ContentGenerationInput
@@ -111,26 +123,29 @@ Konu: ${topic}
 Yaş Grubu: ${ageInfo}
 Stil: ${styleGuide}
 Karmaşıklık: ${complexityGuide}
-Uzunluk: ${lengthGuide}
+Uzunluk: ${lengthGuide.description}
+Hedef Kelime Sayısı: ~${lengthGuide.words} kelime
+Bölüm Sayısı: ${lengthGuide.sections} bölüm
 
 GÖREV: Yukarıdaki parametrelere uygun, kapsamlı bir e-kitap yazı oluştur.
 
 YAPISI:
-1. Başlık (H1)
+1. Başlık (H1) - Dikkat çekici, umut vaat eden
 2. Giriş (2-3 paragraf) - Konunun neden önemli olduğunu açıkla
-3. Ana Bölümler (3-5 bölüm) - Her bölüm 2-3 paragraf
+3. Ana Bölümler (${lengthGuide.sections - 3} bölüm) - Her bölüm 2-3 paragraf
 4. Pratik İpuçları (5-7 madde) - Uygulanabilir tavsiyeler
 5. Sık Sorulan Sorular (3-5 soru-cevap)
 6. Sonuç (2-3 paragraf) - Temel mesajları tekrar et
 7. Kaynaklar - Referans rehberleri listele
 
 KURALLAR:
-- Markdown formatında yaz (# başlıklar, ** kalın **, vb.)
+- Markdown formatında yaz (# başlıklar, ## alt başlıklar, *** kalın ***, vb.)
 - Bilimsel ama anlaşılır dil kullan
 - Anneleri korkutma, güven ver
 - Pratik, uygulanabilir tavsiyeler ver
 - Her iddiayı kanıtla (çalışma, rehber, vb.)
 - Doktor tavsiyesi gerekli durumlarda uyar
+- Her bölüm başlığını net şekilde belirt
 
 Başla:
 `;
@@ -154,11 +169,51 @@ Başla:
       throw new Error("Invalid response format from LLM");
     }
 
-    return content;
+    // İçindekiler sayfasını oluştur ve içeriğin başına ekle
+    const toc = generateTableOfContents(content, language);
+    const contentWithTOC = `${toc}\n\n---\n\n${content}`;
+
+    return contentWithTOC;
   } catch (error) {
     console.error("[ContentService] Failed to generate content:", error);
     throw new Error("İçerik oluşturulamadı. Lütfen tekrar deneyin.");
   }
+}
+
+/**
+ * İçindekiler (Table of Contents) oluştur
+ */
+export function generateTableOfContents(content: string, language: string = "tr"): string {
+  const sections = content.split("---");
+  const toc: string[] = [];
+
+  if (language === "tr") {
+    toc.push("# 📑 İçindekiler\n");
+  } else if (language === "en") {
+    toc.push("# 📑 Table of Contents\n");
+  } else {
+    toc.push("# 📑 Contents\n");
+  }
+
+  let pageNumber = 1;
+  sections.forEach((section: string) => {
+    const lines = section.trim().split("\n");
+    const firstHeading = lines.find((line: string) => line.startsWith("#"));
+
+    if (firstHeading) {
+      const title = firstHeading.replace(/^#+\s*/, "").trim();
+      const level = firstHeading.match(/^#+/)?.[0].length || 1;
+      
+      if (level === 1) {
+        toc.push(`\n**${title}** — Sayfa ${pageNumber}`);
+      } else if (level === 2) {
+        toc.push(`  • ${title}`);
+      }
+      pageNumber++;
+    }
+  });
+
+  return toc.join("\n");
 }
 
 /**
