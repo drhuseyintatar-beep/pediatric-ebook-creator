@@ -41,11 +41,13 @@ export default function EbookViewer({
   const [currentPage, setCurrentPage] = useState(0);
   const [isSaved, setIsSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
   const [pages, setPages] = useState<string[]>([]);
   const [promo, setPromo] = useState<BookPromo | null>(null);
   const [isPromoLoading, setIsPromoLoading] = useState(false);
   const [isPromoModalOpen, setIsPromoModalOpen] = useState(false);
   const generatePromoMutation = trpc.promo.generate.useMutation();
+  const exportPDFMutation = trpc.export.toPDF.useMutation();
 
   // Split content into pages
   useEffect(() => {
@@ -87,9 +89,27 @@ export default function EbookViewer({
     }
   };
 
-  const handleDownload = () => {
-    // TODO: Implement PDF/EPUB download
-    console.log('Download not yet implemented');
+  const handleDownload = async () => {
+    try {
+      setIsDownloading(true);
+      const result = await exportPDFMutation.mutateAsync({
+        title,
+        content,
+        authorName: 'Uzm. Dr. Hüseyin TATAR',
+      });
+      
+      // URL'den dosyayı indir
+      const link = document.createElement('a');
+      link.href = result.url;
+      link.download = `${title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (error) {
+      console.error('PDF indirme hatasi:', error);
+    } finally {
+      setIsDownloading(false);
+    }
   };
 
   const handleGeneratePromo = async () => {
@@ -137,10 +157,15 @@ export default function EbookViewer({
           <div className="flex items-center gap-2">
             <button
               onClick={handleDownload}
-              className="p-2 hover:bg-gray-100 rounded-lg transition-colors duration-200"
-              title="İndir"
+              disabled={isDownloading}
+              className={`p-2 rounded-lg transition-colors duration-200 ${
+                isDownloading
+                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                  : 'hover:bg-gray-100 text-gray-600'
+              }`}
+              title="PDF olarak indir"
             >
-              <Download className="w-5 h-5 text-gray-600" />
+              <Download className="w-5 h-5" />
             </button>
 
             <button

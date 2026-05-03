@@ -1,11 +1,12 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useAuth } from "@/_core/hooks/useAuth";
 import Header from '@/components/Header';
 import Dashboard from '@/components/Dashboard';
 import Archive from '@/components/Archive';
 import EbookCreator from '@/components/EbookCreator';
+import EbookViewer from '@/components/EbookViewer';
 import { ToastContainer, useToast } from '@/components/Toast';
-import { ArchivedBook } from '@/utils/archiveDB';
+import { ArchivedBook, getBookCount } from '@/utils/archiveDB';
 import { ContentGenerationParams } from '@/utils/contentGenerator';
 import { getLoginUrl } from "@/const";
 
@@ -26,6 +27,19 @@ export default function Home() {
   const [bookCount, setBookCount] = useState(0);
   const [selectedBook, setSelectedBook] = useState<ArchivedBook | null>(null);
   const { toasts, addToast, removeToast } = useToast();
+
+  // Load book count from IndexedDB on mount
+  useEffect(() => {
+    const loadBookCount = async () => {
+      try {
+        const count = await getBookCount();
+        setBookCount(count);
+      } catch (error) {
+        console.error('Failed to load book count:', error);
+      }
+    };
+    loadBookCount();
+  }, []);
 
   const handleCreateEbook = useCallback((filters: ContentGenerationParams, topic: string) => {
     setCreatorFilters(filters);
@@ -52,6 +66,41 @@ export default function Home() {
           <div className="animate-spin inline-block w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full mb-4"></div>
           <p className="text-gray-600">Yükleniyor...</p>
         </div>
+      </div>
+    );
+  }
+
+  // Render selected book viewer if a book is selected
+  if (selectedBook) {
+    return (
+      <div className="min-h-screen bg-white">
+        <Header
+          bookCount={bookCount}
+          onArchiveClick={() => setArchiveOpen(true)}
+        />
+        <EbookViewer
+          content={selectedBook.content}
+          title={selectedBook.title}
+          topic={selectedBook.topic}
+          ageGroup={selectedBook.ageGroup}
+          language={selectedBook.language}
+          style={selectedBook.style}
+          complexity={selectedBook.complexity}
+          visualLevel={selectedBook.visualLevel}
+          contentLength={selectedBook.contentLength}
+          region={selectedBook.region}
+          childName={selectedBook.childName}
+          onClose={() => {
+            setSelectedBook(null);
+            setArchiveOpen(true);
+          }}
+        />
+        <Archive
+          isOpen={archiveOpen}
+          onClose={() => setArchiveOpen(false)}
+          onViewBook={handleViewBook}
+        />
+        <ToastContainer toasts={toasts} onRemoveToast={removeToast} />
       </div>
     );
   }

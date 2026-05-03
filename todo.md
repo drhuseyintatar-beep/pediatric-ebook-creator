@@ -59,9 +59,11 @@
 
 ### 🔴 KRİTİK EKSIKLIKLER (Hemen Yapılmalı)
 - [x] Gerçek AI İçerik Üretimi (Manus LLM API)
-- [ ] PDF/EPUB İhracat Fonksiyonu
+- [x] PDF/EPUB İhracat Fonksiyonu (Backend + Frontend entegre)
 - [ ] Kullanıcı Profili & Kütüphane Sayfası
 - [x] Çok Dilli İçerik Üretimi (6 dil desteği)
+- [x] Arşiv Kitapları Gösterme Hatası Düzeltildi
+- [x] İndir Butonu Uygulandı
 
 ### 🟠 ÖNEMLİ EKLEMELER (1-2 Hafta)
 - [ ] Kitap Paylaşımı (Link, QR, Sosyal Medya)
