@@ -1,4 +1,6 @@
 auto-install-peers=true
+strict-peer-dependencies=false
+build-from-source=true
 build-workspace-packages=true
 public-hoist-pattern[]=*tailwindcss*
 public-hoist-pattern[]=*esbuild*
