@@ -6,3 +6,5 @@ public-hoist-pattern[]=*tailwindcss*
 public-hoist-pattern[]=*esbuild*
 only-built-dependencies[]=@tailwindcss/oxide
 only-built-dependencies[]=esbuild
+allowBuild[]=@tailwindcss/oxide
+allowBuild[]=esbuild
