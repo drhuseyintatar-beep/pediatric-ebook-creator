@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
-import { BookOpen, Archive, Moon, Sun } from 'lucide-react';
+import { BookOpen, Archive, Moon, Sun, LogIn, LogOut } from 'lucide-react';
+import { useAuth } from '@/_core/hooks/useAuth';
+import { getLoginUrl } from '@/const';
+import { isAuthConfigured } from '@/lib/supabase';
 import { useTheme } from '@/contexts/ThemeContext';
 
 interface HeaderProps {
@@ -9,6 +12,7 @@ interface HeaderProps {
 
 export default function Header({ bookCount = 0, onArchiveClick }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
+  const { user, isAuthenticated, logout } = useAuth();
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
@@ -45,6 +49,26 @@ export default function Header({ bookCount = 0, onArchiveClick }: HeaderProps) {
                 </span>
               )}
             </button>
+
+            {/* Giriş / çıkış */}
+            {isAuthConfigured && (isAuthenticated ? (
+              <button
+                onClick={() => void logout()}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 text-gray-700 text-sm transition-colors duration-200"
+                title={user?.email ?? undefined}
+              >
+                <LogOut className="w-4 h-4" />
+                <span className="hidden sm:inline">Çıkış</span>
+              </button>
+            ) : (
+              <a
+                href={getLoginUrl()}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 text-gray-700 text-sm transition-colors duration-200"
+              >
+                <LogIn className="w-4 h-4" />
+                <span className="hidden sm:inline">Giriş</span>
+              </a>
+            ))}
 
             {/* Theme Toggle */}
             {isMounted && (

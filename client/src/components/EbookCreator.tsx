@@ -7,6 +7,7 @@ import { trpc } from '@/lib/trpc';
 import { describeError } from '@/lib/errors';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { getLoginUrl } from '@/const';
+import { isAuthConfigured } from '@/lib/supabase';
 import { normalizeLanguage } from '@shared/ebook';
 
 interface EbookCreatorProps {
@@ -30,9 +31,7 @@ export default function EbookCreator({
   const [topic, setTopic] = useState(initialTopic || '');
   const [error, setError] = useState<string | null>(null);
   const { isAuthenticated } = useAuth();
-  const loginConfigured = Boolean(
-    import.meta.env.VITE_OAUTH_PORTAL_URL && import.meta.env.VITE_APP_ID
-  );
+  const loginConfigured = isAuthConfigured;
 
   const defaultFilters: ContentGenerationParams = {
     topic: '',
@@ -333,7 +332,7 @@ export default function EbookCreator({
                   </a>
                 ) : (
                   <p className="mt-1 text-xs">
-                    Giriş sistemi yapılandırılmamış (VITE_OAUTH_PORTAL_URL / VITE_APP_ID eksik).
+                    Giriş sistemi yapılandırılmamış (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY eksik).
                   </p>
                 )}
               </div>

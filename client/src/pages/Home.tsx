@@ -8,7 +8,6 @@ import EbookViewer from '@/components/EbookViewer';
 import { ToastContainer, useToast } from '@/components/Toast';
 import { ArchivedBook, getBookCount } from '@/utils/archiveDB';
 import { ContentGenerationParams } from '@/utils/contentGenerator';
-import { getLoginUrl } from "@/const";
 
 /**
  * Home Page - Main entry point for PediBook AI
@@ -17,7 +16,7 @@ import { getLoginUrl } from "@/const";
  */
 export default function Home() {
   // Auth state from backend
-  const { user, loading, isAuthenticated, logout } = useAuth();
+  const { loading } = useAuth();
 
   // PediBook state management
   const [archiveOpen, setArchiveOpen] = useState(false);
