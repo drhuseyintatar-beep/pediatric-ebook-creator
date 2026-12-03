@@ -1,14 +1,24 @@
 import { invokeLLM } from "../_core/llm";
 import { BookPromo, EbookData } from "../../shared/types";
 
+const PROMO_LANGUAGES: Record<string, string> = {
+  tr: "Türkçe",
+  en: "English",
+  de: "Deutsch",
+  ar: "العربية (Arabic)",
+  fr: "Français",
+  es: "Español",
+};
+
 /**
  * Gemini AI kullanarak e-kitap için pazarlama tanıtım metinleri oluştur
  */
 export async function generatePromo(ebook: EbookData): Promise<BookPromo> {
+  const languageName = PROMO_LANGUAGES[ebook.language] || PROMO_LANGUAGES.tr;
   const prompt = `
 Sen bir pediatri e-kitabının dijital pazarlama uzmanısın.
 Aşağıdaki e-kitap için çarpıcı, dikkat çekici, duygusal ve güven verici
-bir tanıtım paketi oluştur. Hedef kitle: Türk anneler ve ebeveyler.
+bir tanıtım paketi oluştur. Hedef kitle: ${languageName} konuşan anneler ve ebeveynler.
 
 KİTAP BİLGİLERİ:
 Başlık: "${ebook.title}"
@@ -19,8 +29,8 @@ Yaş Grubu: "${ebook.ageGroup}"
 İçerik Özeti: ${ebook.content.substring(0, 300)}...
 
 GÖREV:
-- headline: Max 10 kelime, BÜYÜK DUYGU + ÇÖZÜM vaat eden başlık.
-  Örnek tarz: "Artık O Gecelere Son! Bebeğiniz İçin Bilimsel Rehber"
+- headline: Max 10 kelime, duygusal ama dürüst; umut veren başlık.
+  Örnek tarz: "Daha Huzurlu Gecelere Adım Adım: Bebek Uykusu Rehberi"
 - subheadline: Ana başlığı destekler, merak uyandırır, max 15 kelime
 - hook: İlk 2 satır — annenin kalbine dokunan, "Bu tam benim sorunum!" dedirten giriş
 - summary: 3-4 cümle — kitabın içeriğini, faydalarını ve güven duygusunu aktarır
@@ -28,10 +38,17 @@ GÖREV:
 - callToAction: Güçlü eylem çağrısı cümlesi
 - instagramCaption: Emoji destekli, 150 karakter, hashtag içermeyen Instagram metni
 - whatsappText: Kısa, samimi, paylaşılabilir WhatsApp mesajı (3-4 cümle)
-- hashtags: 8 adet Türkçe/İngilizce karma hashtag (#BebeSağlığı formatında)
+- hashtags: 8 adet hashtag (kitabın dilinde, birkaç tanesi İngilizce olabilir)
 
-DİL: Türkçe (sıcak, samimi, otoritar ama korkutmayan)
-TON: Uzman doktor önerisi gibi güvenilir, anne kalbi gibi sıcak
+DİL: Tüm metinleri ${languageName} dilinde yaz.
+TON: Sıcak, samimi, güven veren; korkutmayan.
+
+SAĞLIK TANITIMI KURALLARI (mutlaka uy):
+- Kesin sonuç, iyileşme veya tedavi vaadi verme ("son!", "garanti", "kesin çözüm", "mucize", "%100" gibi ifadeler yok).
+- Hastalık korkusu üzerinden satış yapma; ebeveyni suçlayan veya kaygılandıran dil kullanma.
+- Başka hekim, kurum veya ürünle karşılaştırma ya da üstünlük iddiası yapma.
+- Kitabı muayene veya tedavinin yerine koyma; gerektiğinde "çocuk doktorunuza danışın" mesajını koru.
+- Hasta yorumu, referans veya "binlerce anne denedi" türü uydurma sosyal kanıt yazma.
 
 JSON formatında cevap ver.
 `;

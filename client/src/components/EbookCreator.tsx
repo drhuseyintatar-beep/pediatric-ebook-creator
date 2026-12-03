@@ -4,6 +4,10 @@ import EbookViewer from './EbookViewer';
 import { ContentGenerationParams } from '@/utils/contentGenerator';
 import { ArchivedBook } from '@/utils/archiveDB';
 import { trpc } from '@/lib/trpc';
+import { describeError } from '@/lib/errors';
+import { useAuth } from '@/_core/hooks/useAuth';
+import { getLoginUrl } from '@/const';
+import { normalizeLanguage } from '@shared/ebook';
 
 interface EbookCreatorProps {
   isOpen: boolean;
@@ -25,6 +29,10 @@ export default function EbookCreator({
   const [generatedTitle, setGeneratedTitle] = useState<string>('');
   const [topic, setTopic] = useState(initialTopic || '');
   const [error, setError] = useState<string | null>(null);
+  const { isAuthenticated } = useAuth();
+  const loginConfigured = Boolean(
+    import.meta.env.VITE_OAUTH_PORTAL_URL && import.meta.env.VITE_APP_ID
+  );
 
   const defaultFilters: ContentGenerationParams = {
     topic: '',
@@ -54,7 +62,8 @@ export default function EbookCreator({
       // Gerçek AI API'yi çağır
       const result = await generateContentMutation.mutateAsync({
         topic,
-        language: filters.language,
+        language: normalizeLanguage(filters.language),
+        region: filters.region,
         style: filters.style,
         ageGroup: filters.ageGroup,
         complexity: filters.complexity,
@@ -64,7 +73,9 @@ export default function EbookCreator({
       setGeneratedContent(result.content);
       setGeneratedTitle(result.title);
     } catch (err) {
-      setError('E-kitap oluşturulurken bir hata oluştu. Lütfen tekrar deneyin.');
+      setError(
+        describeError(err, 'E-kitap oluşturulurken bir hata oluştu. Lütfen tekrar deneyin.')
+      );
       console.error('Error generating e-book:', err);
     } finally {
       setIsGenerating(false);
@@ -312,6 +323,22 @@ export default function EbookCreator({
               </div>
             </div>
 
+            {/* Giriş gerekli */}
+            {!isAuthenticated && (
+              <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">
+                <p className="font-medium">E-kitap oluşturmak için giriş yapmanız gerekiyor.</p>
+                {loginConfigured ? (
+                  <a href={getLoginUrl()} className="inline-block mt-2 font-semibold underline">
+                    Giriş yap →
+                  </a>
+                ) : (
+                  <p className="mt-1 text-xs">
+                    Giriş sistemi yapılandırılmamış (VITE_OAUTH_PORTAL_URL / VITE_APP_ID eksik).
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Error Message */}
             {error && (
               <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
@@ -323,7 +350,7 @@ export default function EbookCreator({
             <div className="flex gap-3 pt-4">
               <button
                 onClick={handleGenerateEbook}
-                disabled={isGenerating || !topic.trim()}
+                disabled={isGenerating || !topic.trim() || !isAuthenticated}
                 className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 disabled:from-gray-400 disabled:to-gray-500 text-white font-bold rounded-lg transition-all duration-200 flex items-center justify-center gap-2"
               >
                 {isGenerating ? (

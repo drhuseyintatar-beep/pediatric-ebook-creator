@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { generatePromo } from './promoService';
+import * as llm from '../_core/llm';
 import { EbookData, BookPromo } from '../../shared/types';
 
 // Mock the LLM service
@@ -9,7 +10,7 @@ vi.mock('../_core/llm', () => ({
       {
         message: {
           content: JSON.stringify({
-            headline: 'Artık O Gecelere Son! Bebeğiniz İçin Bilimsel Rehber',
+            headline: 'Daha Huzurlu Gecelere Adım Adım: Bebek Uykusu Rehberi',
             subheadline: 'Uyku sorunlarını çözmek için kanıta dayalı stratejiler',
             hook: 'Gece uyku sorunları anneleri çaresiz bırakır. Ama bilim bize çözüm sunuyor.',
             summary: 'Bu kitap, bebeğinizin uyku düzenini iyileştirmek için pratik ve bilimsel yöntemler sunuyor. Her yaş grubuna uygun stratejiler, adım adım rehberler ve gerçek hayat örnekleriyle yazılmıştır.',
@@ -118,5 +119,14 @@ describe('PromoService', () => {
     const result = await generatePromo(mockEbookData);
 
     expect(result.instagramCaption.length).toBeLessThanOrEqual(150);
+  });
+
+  it('writes the promo in the book language and forbids guaranteed-outcome claims', async () => {
+    await generatePromo({ ...mockEbookData, language: 'de' });
+    const call = vi.mocked(llm.invokeLLM).mock.calls.at(-1)![0];
+    const prompt = String(call.messages[1].content);
+    expect(prompt).toContain('Deutsch');
+    expect(prompt).toContain('garanti');
+    expect(prompt).not.toContain('Artık O Gecelere Son');
   });
 });

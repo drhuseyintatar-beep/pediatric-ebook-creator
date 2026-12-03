@@ -79,6 +79,7 @@ export default function Home() {
           onArchiveClick={() => setArchiveOpen(true)}
         />
         <EbookViewer
+          bookId={selectedBook.id}
           content={selectedBook.content}
           title={selectedBook.title}
           topic={selectedBook.topic}

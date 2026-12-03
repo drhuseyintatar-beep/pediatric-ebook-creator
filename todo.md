@@ -140,3 +140,24 @@
 - [ ] İçerik uzunluğu parametresine göre dinamik prompt (short/medium/long)
 - [ ] İçindekiler (TOC) sayfası oluştur
 - [ ] Kitap başına TOC ekle (markdown format)
+
+---
+
+## 🔧 İnceleme Düzeltmeleri (fix/review-fixes)
+
+- [x] Gerçek PDF (pdfkit + DejaVu Sans, Türkçe karakter desteği) ve EPUB 3 (epubcheck ile doğrulandı) üretimi
+- [x] Arapça kitaplarda PDF kapalı (pdfkit sağdan sola yazımı desteklemiyor) → EPUB önerilir
+- [x] İçerik, dışa aktarma ve arşiv uç noktaları giriş zorunlu; kullanıcı başına saatlik istek sınırı; gövde sınırı 2 MB
+- [x] Tanıtım metni yalnızca yönetici (hesap sahibi hekim) ve hekim onayıyla
+- [x] Model hekimi taklit etmiyor; uydurma kaynak/istatistik/doz yasak; "Ne Zaman Doktora Başvurmalı?" bölümü zorunlu
+- [x] TND → Türk Neonatoloji Derneği düzeltildi
+- [x] Her kitapta çok dilli "Önemli Uyarı" sayfası
+- [x] Hekim onayı: onaysız dosyalar "hekim onayı bekleyen taslak" ibaresiyle, onaylılar Uzm. Dr. Hüseyin TATAR adıyla
+- [x] Başlık tabanlı sayfalama ve doğru sayfa numaralı, çok dilli içindekiler (shared/ebook.ts)
+- [x] Tanıtım metni kitabın dilinde; sağlık tanıtımı kuralları prompta eklendi
+- [x] Görüntüleyicide Arapça için RTL
+- [x] Sunucu arşivi (`ebooks` tablosu) + cihaz arşiviyle birleştirme
+- [x] Kullanılmayan şablon bileşenleri kaldırıldı, lockfile senkronize
+
+**Yayına alırken:** `ebooks` tablosu için `pnpm db:push` (migration: drizzle/0001_legal_rhodey.sql).
+Hekim onayı ve tanıtım için `OWNER_OPEN_ID` hesabınızın openId'si olmalı.
