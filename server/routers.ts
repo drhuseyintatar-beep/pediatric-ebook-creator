@@ -1,6 +1,4 @@
-import { COOKIE_NAME } from "@shared/const";
 import { TRPCError } from "@trpc/server";
-import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { checkRateLimit } from "./_core/rateLimit";
@@ -58,11 +56,9 @@ export const appRouter = router({
   system: systemRouter,
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
-    logout: publicProcedure.mutation(({ ctx }) => {
-      const cookieOptions = getSessionCookieOptions(ctx.req);
-      ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
-      return { success: true } as const;
-    }),
+    // Oturum tarayıcıda Supabase tarafından tutulur; çıkış istemcide yapılır.
+    // Bu uç nokta eski istemcilerle uyumluluk için duruyor.
+    logout: publicProcedure.mutation(() => ({ success: true }) as const),
   }),
 
   // E-kitap içerik üretimi (giriş zorunlu, istek sınırlı)

@@ -11,7 +11,7 @@ const uploads: { key: string; size: number }[] = [];
 vi.mock("./storage", () => ({
   storagePut: vi.fn(async (key: string, data: Buffer) => {
     uploads.push({ key, size: data.length });
-    return { key, url: `/manus-storage/${key}` };
+    return { key, url: `https://example.supabase.co/storage/v1/object/sign/${key}` };
   }),
 }));
 
@@ -32,10 +32,10 @@ function ctx(role: "user" | "admin" | null, id = 1): TrpcContext {
     user: role
       ? {
           id,
-          openId: `u${id}`,
+          authId: `00000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
           email: null,
           name: "Test",
-          loginMethod: "manus",
+          loginMethod: "email",
           role,
           createdAt: new Date(),
           updatedAt: new Date(),

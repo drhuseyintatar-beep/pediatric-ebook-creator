@@ -1,26 +1,40 @@
-import { boolean, index, int, mediumtext, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import {
+  boolean,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
 
 /**
- * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
+ * Tablolar Supabase Postgres üzerinde "public" şemasında durur. Supabase bu
+ * şemayı varsayılan olarak REST API'ye açtığı için her tabloda RLS açıktır ve
+ * hiçbir politika tanımlı değildir: tarayıcıdaki anon anahtar bu tablolara
+ * erişemez, yalnızca sunucunun doğrudan veritabanı bağlantısı erişir.
  */
-export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
-  id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
-  openId: varchar("openId", { length: 64 }).notNull().unique(),
+
+export const userRole = pgEnum("user_role", ["user", "admin"]);
+
+/** Uygulama kullanıcıları. authId, Supabase Auth kullanıcı kimliğidir (auth.users.id). */
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  authId: uuid("auth_id").notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
-  loginMethod: varchar("loginMethod", { length: 64 }),
-  role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
-  createdAt: timestamp("createdAt").defaultNow().notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-  lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
-});
+  loginMethod: varchar("login_method", { length: 64 }),
+  role: userRole("role").default("user").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+  lastSignedIn: timestamp("last_signed_in", { withTimezone: true }).defaultNow().notNull(),
+}).enableRLS();
 
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
@@ -29,31 +43,36 @@ export type InsertUser = typeof users.$inferInsert;
  * Kullanıcıların oluşturduğu e-kitaplar (sunucu arşivi).
  * id istemcide üretilen UUID'dir; böylece tarayıcı arşiviyle eşleşir.
  */
-export const ebooks = mysqlTable(
+export const ebooks = pgTable(
   "ebooks",
   {
     id: varchar("id", { length: 36 }).primaryKey(),
-    userId: int("userId").notNull(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
     title: varchar("title", { length: 300 }).notNull(),
     topic: varchar("topic", { length: 300 }).notNull(),
     language: varchar("language", { length: 8 }).notNull(),
-    ageGroup: varchar("ageGroup", { length: 16 }).notNull(),
+    ageGroup: varchar("age_group", { length: 16 }).notNull(),
     style: varchar("style", { length: 32 }).notNull(),
     complexity: varchar("complexity", { length: 32 }).notNull(),
-    visualLevel: varchar("visualLevel", { length: 32 }).notNull(),
-    contentLength: varchar("contentLength", { length: 16 }).notNull(),
+    visualLevel: varchar("visual_level", { length: 32 }).notNull(),
+    contentLength: varchar("content_length", { length: 16 }).notNull(),
     region: varchar("region", { length: 16 }).notNull(),
-    childName: varchar("childName", { length: 100 }),
-    content: mediumtext("content").notNull(),
-    wordCount: int("wordCount").notNull().default(0),
+    childName: varchar("child_name", { length: 100 }),
+    content: text("content").notNull(),
+    wordCount: integer("word_count").notNull().default(0),
     /** Hekim içeriği okuyup onayladı mı? Dışa aktarma ve tanıtım için gerekir. */
-    medicallyReviewed: boolean("medicallyReviewed").notNull().default(false),
-    reviewedAt: timestamp("reviewedAt"),
-    createdAt: timestamp("createdAt").defaultNow().notNull(),
-    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    medicallyReviewed: boolean("medically_reviewed").notNull().default(false),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
   },
-  (table) => [index("ebooks_user_created_idx").on(table.userId, table.createdAt)]
-);
+  table => [index("ebooks_user_created_idx").on(table.userId, table.createdAt)]
+).enableRLS();
 
 export type Ebook = typeof ebooks.$inferSelect;
 export type InsertEbook = typeof ebooks.$inferInsert;

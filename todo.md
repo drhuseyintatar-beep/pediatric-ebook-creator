@@ -34,7 +34,7 @@
 ### Backend & Veritabanı
 - [x] Express.js backend kurulumu
 - [x] tRPC API entegrasyonu
-- [x] Manus OAuth entegrasyonu
+- [x] Supabase Auth (e-posta ile şifresiz giriş) — Manus OAuth kaldırıldı
 - [x] MySQL veritabanı desteği
 
 ### Tanıtım Oluştur Özelliği (YENİ)
@@ -58,7 +58,7 @@
 ## 📋 Yapılacak Özellikler (v2.0+)
 
 ### 🔴 KRİTİK EKSIKLIKLER (Hemen Yapılmalı)
-- [x] Gerçek AI İçerik Üretimi (Manus LLM API)
+- [x] Gerçek AI İçerik Üretimi (Gemini / OpenAI uyumlu API, kendi anahtarımız)
 - [x] PDF/EPUB İhracat Fonksiyonu (Backend + Frontend entegre)
 - [ ] Kullanıcı Profili & Kütüphane Sayfası
 - [x] Çok Dilli İçerik Üretimi (6 dil desteği)
@@ -135,8 +135,8 @@
 - Responsive tasarım tüm cihazlarda test edilmiştir
 
 ## 🔧 Acil Düzeltmeler (v4.1)
-- [ ] OpenAI API key entegrasyonu (OPENAI_API_KEY env variable)
-- [ ] ContentService'i OpenAI API'ye bağla (Manus LLM'den geç)
+- [x] LLM anahtarı entegrasyonu (LLM_API_KEY / LLM_API_URL / LLM_MODEL)
+- [x] ContentService'i kendi LLM anahtarına bağla (Manus LLM'den geçildi)
 - [ ] İçerik uzunluğu parametresine göre dinamik prompt (short/medium/long)
 - [ ] İçindekiler (TOC) sayfası oluştur
 - [ ] Kitap başına TOC ekle (markdown format)

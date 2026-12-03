@@ -100,7 +100,7 @@ interface ContentGenerationInput {
 }
 
 /**
- * Gerçek AI API ile e-kitap içerik oluştur (Manus LLM)
+ * Yapılandırılmış LLM sağlayıcısıyla (varsayılan Gemini) e-kitap içeriği oluşturur
  */
 export async function generateContentWithAI(
   input: ContentGenerationInput

@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
 import { getLoginUrl } from "./const";
+import { getAccessToken } from "./lib/supabase";
 import "./index.css";
 
 const queryClient = new QueryClient();
@@ -17,6 +18,7 @@ const redirectToLoginIfUnauthorized = (error: unknown) => {
   const isUnauthorized = error.message === UNAUTHED_ERR_MSG;
 
   if (!isUnauthorized) return;
+  if (window.location.pathname.startsWith("/giris")) return;
 
   window.location.href = getLoginUrl();
 };
@@ -42,11 +44,9 @@ const trpcClient = trpc.createClient({
     httpBatchLink({
       url: "/api/trpc",
       transformer: superjson,
-      fetch(input, init) {
-        return globalThis.fetch(input, {
-          ...(init ?? {}),
-          credentials: "include",
-        });
+      async headers() {
+        const token = await getAccessToken();
+        return token ? { authorization: `Bearer ${token}` } : {};
       },
     }),
   ],
