@@ -143,6 +143,13 @@
 
 ---
 
+## ✅ Hekim Onay Ekranı (feat/review-editor)
+
+- [x] Hekim başlığı ve metni uygulama içinde düzenleyebilir
+- [x] "Okudum, onaylıyorum" → onay, kaydedilen başlık + metnin SHA-256 özetine bağlanır
+- [x] Onaydan sonra yapılan her değişiklik onayı otomatik düşürür; onay geri alınabilir
+- [x] Hekim adı PDF/EPUB'a ve tanıtıma yalnızca sunucudaki onaylı sürümle birebir eşleşirse eklenir (istemci beyanına güvenilmez)
+
 ## 🔧 İnceleme Düzeltmeleri (fix/review-fixes)
 
 - [x] Gerçek PDF (pdfkit + DejaVu Sans, Türkçe karakter desteği) ve EPUB 3 (epubcheck ile doğrulandı) üretimi

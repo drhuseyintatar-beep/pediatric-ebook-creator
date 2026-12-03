@@ -6,7 +6,16 @@ import { z } from "zod";
 import { generatePromo } from "./services/promoService";
 import { generateContentWithAI, generateTitleWithAI } from "./services/contentService";
 import { generateAndUploadPDF, generateAndUploadEPUB } from "./services/exportService";
-import { deleteEbook, getEbook, listEbooks, markEbookReviewed, saveEbook } from "./ebookRepo";
+import {
+  approveEbook,
+  deleteEbook,
+  getEbook,
+  getReviewStatus,
+  isApprovedVersion,
+  listEbooks,
+  revokeEbookReview,
+  saveEbook,
+} from "./ebookRepo";
 import { BookPromo } from "@shared/types";
 import { DEFAULT_AUTHOR, SUPPORTED_LANGUAGES } from "@shared/ebook";
 
@@ -19,12 +28,20 @@ const MAX_TITLE_CHARS = 300;
 
 const DRAFT_AUTHOR = "PediBook AI — hekim onayı bekleyen taslak";
 
-/** Hekim onayı yalnızca yönetici (hesap sahibi hekim) tarafından verilebilir. */
-function resolveAuthor(
-  user: { role: string },
-  medicalReviewConfirmed: boolean | undefined
-): string {
-  return user.role === "admin" && medicalReviewConfirmed ? DEFAULT_AUTHOR : DRAFT_AUTHOR;
+/**
+ * Hekim adı yalnızca şu durumda kullanılır: istek yöneticiden (hekimden) gelir ve
+ * gönderilen başlık + metin, sunucuda kayıtlı ve hekimce onaylanmış sürümle birebir
+ * aynıdır. İstemcinin "onayladım" beyanına güvenilmez.
+ */
+async function resolveAuthor(
+  user: { id: number; role: string },
+  input: { bookId?: string; title: string; content: string }
+): Promise<string> {
+  if (user.role !== "admin" || !input.bookId) return DRAFT_AUTHOR;
+  const approved = await isApprovedVersion(user.id, input.bookId, input.title, input.content).catch(
+    () => false
+  );
+  return approved ? DEFAULT_AUTHOR : DRAFT_AUTHOR;
 }
 
 const exportInput = z.object({
@@ -32,7 +49,7 @@ const exportInput = z.object({
   title: shortText(MAX_TITLE_CHARS).min(1),
   content: z.string().min(1).max(MAX_CONTENT_CHARS),
   language: languageSchema,
-  /** Hekim içeriği okuyup onayladığını beyan eder (yalnızca yönetici için geçerli). */
+  /** Eski istemcilerle uyumluluk için kabul edilir ama dikkate alınmaz; onay sunucudan okunur. */
   medicalReviewConfirmed: z.boolean().optional(),
 });
 
@@ -89,10 +106,7 @@ export const appRouter = router({
   export: router({
     toPDF: protectedProcedure.input(exportInput).mutation(async ({ input, ctx }) => {
       checkRateLimit("export", ctx.user.id);
-      const author = resolveAuthor(ctx.user, input.medicalReviewConfirmed);
-      if (author === DEFAULT_AUTHOR && input.bookId) {
-        await markEbookReviewed(ctx.user.id, input.bookId).catch(() => undefined);
-      }
+      const author = await resolveAuthor(ctx.user, input);
       try {
         return await generateAndUploadPDF({ ...input, authorName: author }, ctx.user.id);
       } catch (error) {
@@ -105,10 +119,7 @@ export const appRouter = router({
 
     toEPUB: protectedProcedure.input(exportInput).mutation(async ({ input, ctx }) => {
       checkRateLimit("export", ctx.user.id);
-      const author = resolveAuthor(ctx.user, input.medicalReviewConfirmed);
-      if (author === DEFAULT_AUTHOR && input.bookId) {
-        await markEbookReviewed(ctx.user.id, input.bookId).catch(() => undefined);
-      }
+      const author = await resolveAuthor(ctx.user, input);
       try {
         return await generateAndUploadEPUB({ ...input, authorName: author }, ctx.user.id);
       } catch (error) {
@@ -121,11 +132,12 @@ export const appRouter = router({
   }),
 
   // Tanıtım metni: hekim adıyla yapılan pazarlama olduğu için yalnızca
-  // yönetici, hekim onayını beyan ederek üretebilir.
+  // yönetici, sunucuda onaylanmış kitabın aynı sürümü için üretebilir.
   promo: router({
     generate: adminProcedure
       .input(
         z.object({
+          bookId: z.string().uuid(),
           title: shortText(MAX_TITLE_CHARS),
           subtitle: shortText(300).optional(),
           content: z.string().max(MAX_CONTENT_CHARS),
@@ -137,16 +149,39 @@ export const appRouter = router({
           visualLevel: shortText(32),
           contentLength: shortText(16),
           region: shortText(16),
-          medicalReviewConfirmed: z.literal(true, {
-            error: "Tanıtım oluşturmadan önce içeriği okuyup onaylamalısınız.",
-          }),
         })
       )
       .mutation(async ({ input, ctx }): Promise<BookPromo> => {
         checkRateLimit("promo", ctx.user.id);
-        const { medicalReviewConfirmed: _confirmed, ...rest } = input;
-        void _confirmed;
+        const { bookId, ...rest } = input;
+        const approved = await isApprovedVersion(ctx.user.id, bookId, input.title, input.content);
+        if (!approved) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "Tanıtım için kitabın bu sürümünü önce onaylamalısınız.",
+          });
+        }
         return await generatePromo({ ...rest, authorname: DEFAULT_AUTHOR });
+      }),
+  }),
+
+  // Hekim onayı: onay, kaydedilen başlık + metnin özetine bağlanır.
+  review: router({
+    status: protectedProcedure
+      .input(z.object({ id: z.string().uuid() }))
+      .query(({ ctx, input }) => getReviewStatus(ctx.user.id, input.id)),
+
+    /** Verilen sürümü kaydeder ve aynı anda onaylar (hekim ne gördüyse onu onaylar). */
+    approve: adminProcedure.input(ebookInput).mutation(async ({ ctx, input }) => {
+      await saveEbook(ctx.user.id, input);
+      return approveEbook(ctx.user.id, input.id);
+    }),
+
+    revoke: adminProcedure
+      .input(z.object({ id: z.string().uuid() }))
+      .mutation(async ({ ctx, input }) => {
+        await revokeEbookReview(ctx.user.id, input.id);
+        return { success: true } as const;
       }),
   }),
 
