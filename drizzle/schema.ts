@@ -65,6 +65,10 @@ export const ebooks = pgTable(
     /** Hekim içeriği okuyup onayladı mı? Dışa aktarma ve tanıtım için gerekir. */
     medicallyReviewed: boolean("medically_reviewed").notNull().default(false),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    /** Onayı veren hekim (users.id). */
+    reviewedBy: integer("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+    /** Onaylanan başlık + metnin SHA-256 özeti (shared/review.ts). Eşleşmezse onay geçersizdir. */
+    reviewedHash: varchar("reviewed_hash", { length: 64 }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()

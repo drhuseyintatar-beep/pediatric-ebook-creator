@@ -15,6 +15,44 @@ vi.mock("./storage", () => ({
   }),
 }));
 
+// Bellek içi arşiv: veritabanı olmadan onay kurallarını sınamak için
+type Stored = { userId: number; title: string; content: string; reviewedHash: string | null };
+const store = new Map<string, Stored>();
+vi.mock("./ebookRepo", async () => {
+  const { reviewHash } = await import("@shared/review");
+  const status = async (userId: number, id: string) => {
+    const b = store.get(id);
+    if (!b || b.userId !== userId) return { saved: false, reviewed: false, reviewedAt: null, savedHash: null };
+    const savedHash = await reviewHash(b.title, b.content);
+    const reviewed = b.reviewedHash === savedHash;
+    return { saved: true, reviewed, reviewedAt: reviewed ? new Date() : null, savedHash };
+  };
+  return {
+    listEbooks: vi.fn(async () => []),
+    getEbook: vi.fn(async () => null),
+    deleteEbook: vi.fn(async () => {}),
+    saveEbook: vi.fn(async (userId: number, b: { id: string; title: string; content: string }) => {
+      const prev = store.get(b.id);
+      const changed = !prev || prev.title !== b.title || prev.content !== b.content;
+      store.set(b.id, { userId, title: b.title, content: b.content, reviewedHash: changed ? null : prev!.reviewedHash });
+    }),
+    approveEbook: vi.fn(async (userId: number, id: string) => {
+      const b = store.get(id)!;
+      b.reviewedHash = await reviewHash(b.title, b.content);
+      return status(userId, id);
+    }),
+    revokeEbookReview: vi.fn(async (_userId: number, id: string) => {
+      const b = store.get(id);
+      if (b) b.reviewedHash = null;
+    }),
+    getReviewStatus: vi.fn(status),
+    isApprovedVersion: vi.fn(async (userId: number, id: string, title: string, content: string) => {
+      const st = await status(userId, id);
+      return st.reviewed && (await reviewHash(title, content)) === st.savedHash;
+    }),
+  };
+});
+
 const pdfAuthors: string[] = [];
 vi.mock("./services/exportService", async (orig) => {
   const real = await orig<typeof import("./services/exportService")>();
@@ -51,6 +89,7 @@ const genInput = { topic: "Kolik", language: "tr" as const };
 const exportInput = { title: "Kolik Rehberi", content: "# Kolik\n## Giriş\nMetin", language: "tr" as const };
 
 beforeEach(() => {
+  store.clear();
   resetRateLimits();
   uploads.length = 0;
   pdfAuthors.length = 0;
@@ -88,30 +127,88 @@ describe("endpoint protection", () => {
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
-  it("only promo for admin with explicit medical review", async () => {
+  it("only allows promo for the admin's approved version", async () => {
+    const bookId = "33333333-3333-4333-8333-333333333333";
     const promoInput = {
-      title: "T", content: "c", topic: "t", ageGroup: "0-1", language: "tr" as const, style: "warm",
+      bookId, title: "T", content: "c", topic: "t", ageGroup: "0-1", language: "tr" as const, style: "warm",
       complexity: "basic", visualLevel: "balanced", contentLength: "short", region: "tr",
     };
-    await expect(
-      appRouter.createCaller(ctx("user")).promo.generate({ ...promoInput, medicalReviewConfirmed: true })
-    ).rejects.toMatchObject({ code: "FORBIDDEN" });
-    await expect(
-      appRouter.createCaller(ctx("admin")).promo.generate({ ...promoInput, medicalReviewConfirmed: false as never })
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(appRouter.createCaller(ctx("user")).promo.generate(promoInput)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    // Onaysız kitap için hekim de tanıtım üretemez
+    await expect(appRouter.createCaller(ctx("admin")).promo.generate(promoInput)).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+    });
+  });
+
+  it("only admins can approve or revoke", async () => {
+    const user = appRouter.createCaller(ctx("user"));
+    await expect(user.review.approve(bookInput())).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(user.review.revoke({ id: BOOK_ID })).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });
 
-describe("export authorship", () => {
-  it("uses the doctor's name only for admin-approved books", async () => {
+const BOOK_ID = "22222222-2222-4222-8222-222222222222";
+const bookInput = (over: Partial<{ title: string; content: string }> = {}) => ({
+  id: BOOK_ID,
+  title: exportInput.title,
+  topic: "Kolik",
+  language: "tr" as const,
+  ageGroup: "0-1",
+  style: "warm",
+  complexity: "basic",
+  visualLevel: "balanced",
+  contentLength: "short",
+  region: "tr",
+  content: exportInput.content,
+  wordCount: 3,
+  ...over,
+});
+
+describe("medical review", () => {
+  it("ignores the client's approval claim; doctor's name requires a server-side approval", async () => {
+    const admin = appRouter.createCaller(ctx("admin"));
+    await admin.archive.save(bookInput());
+    await admin.export.toPDF({ ...exportInput, bookId: BOOK_ID, medicalReviewConfirmed: true });
     await appRouter.createCaller(ctx("user")).export.toPDF({ ...exportInput, medicalReviewConfirmed: true });
-    await appRouter.createCaller(ctx("admin")).export.toPDF(exportInput);
-    await appRouter.createCaller(ctx("admin")).export.toPDF({ ...exportInput, medicalReviewConfirmed: true });
     expect(pdfAuthors[0]).toContain("taslak");
     expect(pdfAuthors[1]).toContain("taslak");
-    expect(pdfAuthors[2]).toBe("Uzm. Dr. Hüseyin TATAR");
   });
 
+  it("uses the doctor's name only for the exact approved version", async () => {
+    const admin = appRouter.createCaller(ctx("admin"));
+    const status = await admin.review.approve(bookInput());
+    expect(status.reviewed).toBe(true);
+    expect(await admin.review.status({ id: BOOK_ID })).toMatchObject({ saved: true, reviewed: true });
+
+    await admin.export.toPDF({ ...exportInput, bookId: BOOK_ID });
+    // Kaydedilmemiş bir düzenlemeyle indirme → taslak
+    await admin.export.toPDF({ ...exportInput, bookId: BOOK_ID, content: exportInput.content + "\nek" });
+    // Başlık değişikliği de onayı geçersiz kılar
+    await admin.export.toPDF({ ...exportInput, bookId: BOOK_ID, title: "Başka başlık" });
+    expect(pdfAuthors).toEqual(["Uzm. Dr. Hüseyin TATAR", expect.stringContaining("taslak"), expect.stringContaining("taslak")]);
+  });
+
+  it("drops the approval when the saved text changes, and on revoke", async () => {
+    const admin = appRouter.createCaller(ctx("admin"));
+    await admin.review.approve(bookInput());
+    await admin.archive.save(bookInput({ content: exportInput.content + "\nyeni paragraf" }));
+    expect((await admin.review.status({ id: BOOK_ID })).reviewed).toBe(false);
+
+    await admin.review.approve(bookInput());
+    await admin.review.revoke({ id: BOOK_ID });
+    expect((await admin.review.status({ id: BOOK_ID })).reviewed).toBe(false);
+  });
+
+  it("does not let another doctor's approval apply to someone else's book", async () => {
+    await appRouter.createCaller(ctx("admin", 1)).review.approve(bookInput());
+    await appRouter.createCaller(ctx("admin", 2)).export.toPDF({ ...exportInput, bookId: BOOK_ID });
+    expect(pdfAuthors[0]).toContain("taslak");
+  });
+});
+
+describe("export files", () => {
   it("uploads a real PDF under the user's folder", async () => {
     const res = await appRouter.createCaller(ctx("user", 42)).export.toPDF(exportInput);
     expect(res.fileName).toBe("kolik_rehberi.pdf");
