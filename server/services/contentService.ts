@@ -1,39 +1,41 @@
 import { invokeLLM } from "../_core/llm";
 
 /**
- * Dil-spesifik sistem promptları
+ * Dil adları — model, Türkçe yazılmış talimatlara rağmen doğru dilde yazsın diye.
  */
-const SYSTEM_PROMPTS: Record<string, string> = {
-  tr: `Sen Uzm. Dr. Hüseyin TATAR'sın, deneyimli bir çocuk doktoru. 
-Annelere ve ebeveynlere yönelik, şefkatli ama bilimsel, güvenilir e-kitaplar yazıyorsun.
-AAP (American Academy of Pediatrics), WHO ve TND (Türk Nöroloji Derneği) rehberlerine dayalı içerik oluştur.
-Dil: Sıcak, samimi, ama otoritar. Annelerin kalbine dokunan ama korkutmayan.`,
-  
-  en: `You are Dr. Hüseyin TATAR, an experienced pediatrician.
-You write compassionate yet scientific, reliable e-books for mothers and parents.
-Base your content on AAP (American Academy of Pediatrics), WHO, and international guidelines.
-Language: Warm, friendly, but authoritative. Touching mothers' hearts without causing fear.`,
-  
-  de: `Du bist Dr. Hüseyin TATAR, ein erfahrener Kinderarzt.
-Du schreibst mitfühlsame und wissenschaftlich fundierte E-Books für Mütter und Eltern.
-Basiere deine Inhalte auf AAP, WHO und internationalen Richtlinien.
-Sprache: Warm, freundlich, aber sachkundig.`,
-  
-  ar: `أنت د. حسين تاتار، طبيب أطفال متمرس.
-تكتب كتباً إلكترونية رحيمة وعلمية وموثوقة للأمهات والآباء.
-استند إلى إرشادات AAP و WHO والإرشادات الدولية.
-اللغة: دافئة وودية لكن سلطوية.`,
-  
-  fr: `Vous êtes le Dr Hüseyin TATAR, un pédiatre expérimenté.
-Vous écrivez des e-books compatissants mais scientifiques et fiables pour les mères et les parents.
-Basez votre contenu sur les directives de l'AAP, de l'OMS et des directives internationales.
-Langue: Chaleureuse, amicale, mais faisant autorité.`,
-  
-  es: `Eres el Dr. Hüseyin TATAR, un pediatra experimentado.
-Escribes libros electrónicos compasivos pero científicos y confiables para madres y padres.
-Basa tu contenido en las directrices de la AAP, la OMS y las directrices internacionales.
-Idioma: Cálido, amigable, pero autoritario.`,
+const LANGUAGE_NAMES: Record<string, string> = {
+  tr: "Türkçe",
+  en: "English",
+  de: "Deutsch",
+  ar: "العربية (Arabic)",
+  fr: "Français",
+  es: "Español",
 };
+
+const REGION_INFO: Record<string, string> = {
+  tr: "Türkiye (acil numara 112; T.C. Sağlık Bakanlığı aşı takvimi ve önerileri)",
+  de: "Almanya (acil numara 112; STIKO önerileri)",
+  us: "ABD (acil numara 911; AAP/CDC önerileri)",
+  gb: "Birleşik Krallık (acil numara 999; NHS önerileri)",
+};
+
+/**
+ * Sistem promptu. Model bir hekimi taklit etmez: hekim tarafından yayın öncesi
+ * incelenecek bir taslak yazan tıbbi yazar rolündedir.
+ */
+function buildSystemPrompt(language: string): string {
+  const languageName = LANGUAGE_NAMES[language] || LANGUAGE_NAMES.tr;
+  return `Sen ebeveynlere yönelik çocuk sağlığı kitapları hazırlayan deneyimli bir tıbbi yazarsın (medical writer).
+Yazdığın metin bir TASLAKTIR: yayımlanmadan önce çocuk sağlığı ve hastalıkları uzmanı Uzm. Dr. Hüseyin TATAR tarafından okunup onaylanacak ve ancak onaydan sonra onun adıyla yayımlanacaktır.
+
+Temel ilkeler:
+- Kendini hekim olarak tanıtma; uydurma kişisel anı, hasta öyküsü veya "muayenehanemde gördüğüm" türü vakalar anlatma.
+- İçeriği AAP (American Academy of Pediatrics), WHO, T.C. Sağlık Bakanlığı, Türkiye Milli Pediatri Derneği ve Türk Neonatoloji Derneği gibi kurumların yerleşik önerileriyle uyumlu tut. Emin olmadığın veya tartışmalı konularda bunu açıkça belirt.
+- ASLA belirli bir makale, yazar adı, yıl, dergi, DOI, sayfa numarası, yüzde veya istatistik uydurma. Kesin olarak bilmediğin bir sayıyı yazma.
+- İlaç dozu (mg, mg/kg, ml) verme; ilaç kullanımı için her zaman çocuk doktoruna yönlendir.
+- Ton: sıcak, sakin, güven veren; korkutmayan ama tehlike işaretlerini de saklamayan.
+- Yanıtın TAMAMINI ${languageName} dilinde yaz (başlıklar dahil).`;
+}
 
 /**
  * Stil-spesifik talimatlar
@@ -94,6 +96,7 @@ interface ContentGenerationInput {
   ageGroup: string;
   complexity: string;
   contentLength: string;
+  region?: string;
 }
 
 /**
@@ -109,9 +112,12 @@ export async function generateContentWithAI(
     ageGroup,
     complexity,
     contentLength,
+    region,
   } = input;
 
-  const systemPrompt = SYSTEM_PROMPTS[language] || SYSTEM_PROMPTS.tr;
+  const systemPrompt = buildSystemPrompt(language);
+  const languageName = LANGUAGE_NAMES[language] || LANGUAGE_NAMES.tr;
+  const regionInfo = REGION_INFO[region ?? "tr"] || REGION_INFO.tr;
   const styleGuide = STYLE_INSTRUCTIONS[style] || STYLE_INSTRUCTIONS.warm;
   const ageInfo = AGE_GROUP_INFO[ageGroup] || AGE_GROUP_INFO.all;
   const complexityGuide = COMPLEXITY_LEVELS[complexity] || COMPLEXITY_LEVELS.intermediate;
@@ -125,27 +131,29 @@ Stil: ${styleGuide}
 Karmaşıklık: ${complexityGuide}
 Uzunluk: ${lengthGuide.description}
 Hedef Kelime Sayısı: ~${lengthGuide.words} kelime
-Bölüm Sayısı: ${lengthGuide.sections} bölüm
+Bölge: ${regionInfo}
+Yazım dili: ${languageName}
 
-GÖREV: Yukarıdaki parametrelere uygun, kapsamlı bir e-kitap yazı oluştur.
+GÖREV: Yukarıdaki parametrelere uygun bir e-kitap taslağı yaz.
 
-YAPISI:
-1. Başlık (H1) - Dikkat çekici, umut vaat eden
-2. Giriş (2-3 paragraf) - Konunun neden önemli olduğunu açıkla
-3. Ana Bölümler (${lengthGuide.sections - 3} bölüm) - Her bölüm 2-3 paragraf
-4. Pratik İpuçları (5-7 madde) - Uygulanabilir tavsiyeler
-5. Sık Sorulan Sorular (3-5 soru-cevap)
-6. Sonuç (2-3 paragraf) - Temel mesajları tekrar et
-7. Kaynaklar - Referans rehberleri listele
+YAPI (Markdown):
+- Tek bir H1 (#) — kitabın başlığı
+- Her bölüm bir H2 (##) başlığıyla başlar; alt konular için H3 (###) kullan
+- Bölümler sırasıyla:
+  1. Giriş (2-3 paragraf) — konunun neden önemli olduğu
+  2. Ana bölümler (${lengthGuide.sections - 4} bölüm, her biri 2-3 paragraf)
+  3. Pratik İpuçları (5-7 madde, uygulanabilir)
+  4. Ne Zaman Doktora Başvurmalı? — acil tehlike işaretlerini madde madde yaz; acil durumda ${regionInfo.split(";")[0]} bilgisini ver
+  5. Sık Sorulan Sorular (3-5 soru-cevap)
+  6. Sonuç (1-2 paragraf)
+  7. Kaynaklar — yalnızca kurum rehberlerini genel adlarıyla listele (ör. "AAP — Safe Sleep önerileri"); belirli makale, yıl veya bağlantı yazma. Bölümün sonuna şu notu ekle: "Kaynaklar yayın öncesinde hekim tarafından doğrulanmalıdır."
 
 KURALLAR:
-- Markdown formatında yaz (# başlıklar, ## alt başlıklar, *** kalın ***, vb.)
-- Bilimsel ama anlaşılır dil kullan
-- Anneleri korkutma, güven ver
-- Pratik, uygulanabilir tavsiyeler ver
-- Her iddiayı kanıtla (çalışma, rehber, vb.)
-- Doktor tavsiyesi gerekli durumlarda uyar
-- Her bölüm başlığını net şekilde belirt
+- Yatay çizgi (---) kullanma; sayfalama başlıklara göre otomatik yapılır.
+- Bilimsel ama anlaşılır dil kullan; teknik terimleri açıkla.
+- Anneleri korkutma, güven ver; ama tehlike işaretlerini mutlaka belirt.
+- Kesinlik içermeyen konularda "genellikle", "çoğu bebekte" gibi ifadeler kullan; kesin söz verme.
+- Ham HTML kullanma.
 
 Başla:
 `;
@@ -169,51 +177,13 @@ Başla:
       throw new Error("Invalid response format from LLM");
     }
 
-    // İçindekiler sayfasını oluştur ve içeriğin başına ekle
-    const toc = generateTableOfContents(content, language);
-    const contentWithTOC = `${toc}\n\n---\n\n${content}`;
-
-    return contentWithTOC;
+    // İçindekiler ve uyarı sayfası gösterim/dışa aktarma sırasında
+    // shared/ebook.ts tarafından eklenir; burada ham içerik döner.
+    return content.trim();
   } catch (error) {
     console.error("[ContentService] Failed to generate content:", error);
     throw new Error("İçerik oluşturulamadı. Lütfen tekrar deneyin.");
   }
-}
-
-/**
- * İçindekiler (Table of Contents) oluştur
- */
-export function generateTableOfContents(content: string, language: string = "tr"): string {
-  const sections = content.split("---");
-  const toc: string[] = [];
-
-  if (language === "tr") {
-    toc.push("# 📑 İçindekiler\n");
-  } else if (language === "en") {
-    toc.push("# 📑 Table of Contents\n");
-  } else {
-    toc.push("# 📑 Contents\n");
-  }
-
-  let pageNumber = 1;
-  sections.forEach((section: string) => {
-    const lines = section.trim().split("\n");
-    const firstHeading = lines.find((line: string) => line.startsWith("#"));
-
-    if (firstHeading) {
-      const title = firstHeading.replace(/^#+\s*/, "").trim();
-      const level = firstHeading.match(/^#+/)?.[0].length || 1;
-      
-      if (level === 1) {
-        toc.push(`\n**${title}** — Sayfa ${pageNumber}`);
-      } else if (level === 2) {
-        toc.push(`  • ${title}`);
-      }
-      pageNumber++;
-    }
-  });
-
-  return toc.join("\n");
 }
 
 /**
@@ -223,19 +193,20 @@ export async function generateTitleWithAI(
   topic: string,
   language: string
 ): Promise<string> {
-  const systemPrompt = SYSTEM_PROMPTS[language] || SYSTEM_PROMPTS.tr;
+  const systemPrompt = buildSystemPrompt(language);
+  const languageName = LANGUAGE_NAMES[language] || LANGUAGE_NAMES.tr;
 
   const userPrompt = `
 Konu: ${topic}
 
-GÖREV: Bu konu için çarpıcı, dikkat çekici bir e-kitap başlığı oluştur.
+GÖREV: Bu konu için ${languageName} dilinde bir e-kitap başlığı oluştur.
 Başlık şu özellikleri taşımalı:
 - 5-10 kelime
-- Anneleri ilgilendirecek
-- Umut ve çözüm vaat eden
-- Emojili olabilir
+- Ebeveynlerin ilgisini çeken, umut veren
+- Kesin sonuç veya tedavi vaadi içermeyen (ör. "garanti", "kesin çözüm", "mucize" kullanma)
+- En fazla bir emoji
 
-Sadece başlığı yaz, başka bir şey yazma.
+Sadece başlığı yaz, tırnak işareti veya açıklama ekleme.
 `;
 
   try {
@@ -257,7 +228,7 @@ Sadece başlığı yaz, başka bir şey yazma.
       throw new Error("Invalid response format from LLM");
     }
 
-    return title.trim();
+    return title.trim().replace(/^["'“”]+|["'“”]+$/g, "").replace(/^#+\s*/, "");
   } catch (error) {
     console.error("[ContentService] Failed to generate title:", error);
     return `📖 ${topic} Rehberi`;

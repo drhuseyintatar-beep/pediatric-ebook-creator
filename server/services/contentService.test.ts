@@ -24,8 +24,17 @@ describe("ContentService", () => {
         contentLength: "medium",
       });
 
-      expect(result).toContain(mockContent);
-      expect(result).toContain("İçindekiler");
+      expect(result).toBe(mockContent);
+      const call = vi.mocked(llmModule.invokeLLM).mock.calls.at(-1)![0];
+      const system = String(call.messages[0].content);
+      const user = String(call.messages[1].content);
+      // Model hekimi taklit etmez, kaynak uydurmaz, Türk Neonatoloji Derneği'ni doğru adlandırır
+      expect(system).not.toContain("Sen Uzm. Dr.");
+      expect(system).toContain("uydurma");
+      expect(system).toContain("Türk Neonatoloji Derneği");
+      expect(system).not.toContain("Nöroloji");
+      expect(user).toContain("Ne Zaman Doktora Başvurmalı");
+      expect(user).toContain("112");
       expect(llmModule.invokeLLM).toHaveBeenCalled();
     });
 
@@ -44,8 +53,9 @@ describe("ContentService", () => {
         contentLength: "long",
       });
 
-      expect(result).toContain(mockContent);
-      expect(result).toContain("Table of Contents");
+      expect(result).toBe(mockContent);
+      const call = vi.mocked(llmModule.invokeLLM).mock.calls.at(-1)![0];
+      expect(String(call.messages[0].content)).toContain("English");
     });
 
     it("should throw error on invalid LLM response", async () => {

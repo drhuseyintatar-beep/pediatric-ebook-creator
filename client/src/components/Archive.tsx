@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
-import { X, Trash2, Eye, Search } from 'lucide-react';
-import { ArchivedBook, getAllBooks, deleteBook, searchBooks } from '@/utils/archiveDB';
+import { useState, useEffect, useMemo } from 'react';
+import { X, Trash2, Eye, Search, Cloud, ShieldCheck } from 'lucide-react';
+import { ArchivedBook, getAllBooks, deleteBook, saveBook } from '@/utils/archiveDB';
+import { trpc } from '@/lib/trpc';
+import { useAuth } from '@/_core/hooks/useAuth';
 
 interface ArchiveProps {
   isOpen: boolean;
@@ -8,35 +10,46 @@ interface ArchiveProps {
   onViewBook?: (book: ArchivedBook) => void;
 }
 
+/** Arşiv listesindeki kayıt: yerel (IndexedDB) ve/veya sunucu. */
+type ArchiveEntry = ArchivedBook & {
+  onServer: boolean;
+  onDevice: boolean;
+  medicallyReviewed?: boolean;
+};
+
+const LANGUAGE_LABELS: Record<string, string> = {
+  tr: 'Türkçe',
+  en: 'İngilizce',
+  de: 'Almanca',
+  ar: 'Arapça',
+  fr: 'Fransızca',
+  es: 'İspanyolca',
+};
+
 export default function Archive({ isOpen, onClose, onViewBook }: ArchiveProps) {
-  const [books, setBooks] = useState<ArchivedBook[]>([]);
-  const [filteredBooks, setFilteredBooks] = useState<ArchivedBook[]>([]);
+  const { isAuthenticated } = useAuth();
+  const utils = trpc.useUtils();
+  const [localBooks, setLocalBooks] = useState<ArchivedBook[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [openingId, setOpeningId] = useState<string | null>(null);
 
-  // Load books on mount or when archive opens
+  // Sunucu arşivi yalnızca giriş yapılmışsa sorgulanır (veritabanı yoksa sessizce atlanır).
+  const serverQuery = trpc.archive.list.useQuery(undefined, {
+    enabled: isOpen && isAuthenticated,
+    retry: false,
+  });
+  const deleteRemote = trpc.archive.delete.useMutation();
+
   useEffect(() => {
-    if (isOpen) {
-      loadBooks();
-    }
+    if (isOpen) loadBooks();
   }, [isOpen]);
-
-  // Filter books when search query changes
-  useEffect(() => {
-    if (searchQuery.trim()) {
-      filterBooks();
-    } else {
-      setFilteredBooks(books);
-    }
-  }, [searchQuery, books]);
 
   const loadBooks = async () => {
     try {
       setLoading(true);
-      const allBooks = await getAllBooks();
-      setBooks(allBooks);
-      setFilteredBooks(allBooks);
+      setLocalBooks(await getAllBooks());
     } catch (error) {
       console.error('Failed to load books:', error);
     } finally {
@@ -44,19 +57,75 @@ export default function Archive({ isOpen, onClose, onViewBook }: ArchiveProps) {
     }
   };
 
-  const filterBooks = async () => {
+  const books: ArchiveEntry[] = useMemo(() => {
+    const map = new Map<string, ArchiveEntry>();
+    localBooks.forEach((b) => map.set(b.id, { ...b, onDevice: true, onServer: false }));
+    (serverQuery.data ?? []).forEach((r) => {
+      const existing = map.get(r.id);
+      if (existing) {
+        existing.onServer = true;
+        existing.medicallyReviewed = r.medicallyReviewed;
+      } else {
+        map.set(r.id, {
+          id: r.id,
+          title: r.title,
+          topic: r.topic,
+          ageGroup: r.ageGroup,
+          language: r.language,
+          style: r.style,
+          complexity: r.complexity,
+          visualLevel: r.visualLevel,
+          contentLength: r.contentLength,
+          region: r.region,
+          childName: r.childName ?? undefined,
+          createdAt: new Date(r.createdAt).toISOString(),
+          content: '',
+          wordCount: r.wordCount,
+          onDevice: false,
+          onServer: true,
+          medicallyReviewed: r.medicallyReviewed,
+        });
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [localBooks, serverQuery.data]);
+
+  const filteredBooks = useMemo(() => {
+    const q = searchQuery.trim().toLocaleLowerCase('tr');
+    if (!q) return books;
+    return books.filter(
+      (b) =>
+        b.title.toLocaleLowerCase('tr').includes(q) || b.topic.toLocaleLowerCase('tr').includes(q)
+    );
+  }, [books, searchQuery]);
+
+  const handleView = async (book: ArchiveEntry) => {
+    if (book.onDevice) {
+      onViewBook?.(book);
+      return;
+    }
+    // Yalnızca sunucuda olan kitap: içeriği indir ve bu cihaza da kaydet.
     try {
-      const results = await searchBooks(searchQuery);
-      setFilteredBooks(results);
+      setOpeningId(book.id);
+      const full = await utils.archive.get.fetch({ id: book.id });
+      const local: ArchivedBook = { ...book, content: full.content };
+      await saveBook(local).catch(() => undefined);
+      onViewBook?.(local);
     } catch (error) {
-      console.error('Failed to search books:', error);
+      console.error('Failed to open book:', error);
+    } finally {
+      setOpeningId(null);
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (book: ArchiveEntry) => {
     try {
-      await deleteBook(id);
-      setBooks((prev) => prev.filter((book) => book.id !== id));
+      if (book.onDevice) await deleteBook(book.id);
+      if (book.onServer && isAuthenticated) {
+        await deleteRemote.mutateAsync({ id: book.id });
+        await utils.archive.list.invalidate();
+      }
+      setLocalBooks((prev) => prev.filter((b) => b.id !== book.id));
       setDeleteConfirm(null);
     } catch (error) {
       console.error('Failed to delete book:', error);
@@ -148,6 +217,18 @@ export default function Archive({ isOpen, onClose, onViewBook }: ArchiveProps) {
                         <h3 className="font-semibold text-gray-900 truncate">
                           📖 {book.title}
                         </h3>
+                        <div className="flex gap-2 mt-1 text-[11px]">
+                          {book.onServer && (
+                            <span className="inline-flex items-center gap-1 text-blue-700">
+                              <Cloud className="w-3 h-3" /> Sunucuda
+                            </span>
+                          )}
+                          {book.medicallyReviewed && (
+                            <span className="inline-flex items-center gap-1 text-green-700">
+                              <ShieldCheck className="w-3 h-3" /> Hekim onaylı
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-gray-500 mt-1">
                           {formatDate(book.createdAt)}
                         </p>
@@ -161,11 +242,7 @@ export default function Archive({ isOpen, onClose, onViewBook }: ArchiveProps) {
                       </p>
                       <p>
                         <span className="font-medium">Dil:</span>{' '}
-                        {book.language === 'tr'
-                          ? 'Türkçe'
-                          : book.language === 'en'
-                            ? 'İngilizce'
-                            : book.language}
+                        {LANGUAGE_LABELS[book.language] ?? book.language}
                       </p>
                       <p>
                         <span className="font-medium">Kelime Sayısı:</span> {book.wordCount}
@@ -175,11 +252,12 @@ export default function Archive({ isOpen, onClose, onViewBook }: ArchiveProps) {
                     {/* Actions */}
                     <div className="flex gap-2">
                       <button
-                        onClick={() => onViewBook?.(book)}
+                        onClick={() => handleView(book)}
+                        disabled={openingId === book.id}
                         className="flex-1 flex items-center justify-center gap-1 px-3 py-2 bg-blue-100 hover:bg-blue-200 text-blue-900 rounded-lg text-xs font-medium transition-colors duration-200"
                       >
                         <Eye className="w-3 h-3" />
-                        Görüntüle
+                        {openingId === book.id ? 'Açılıyor...' : 'Görüntüle'}
                       </button>
                       <button
                         onClick={() => setDeleteConfirm(book.id)}
@@ -198,7 +276,7 @@ export default function Archive({ isOpen, onClose, onViewBook }: ArchiveProps) {
                         </p>
                         <div className="flex gap-2">
                           <button
-                            onClick={() => handleDelete(book.id)}
+                            onClick={() => handleDelete(book)}
                             className="flex-1 px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded transition-colors duration-200"
                           >
                             Evet, Sil
