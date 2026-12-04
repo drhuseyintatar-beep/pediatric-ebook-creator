@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { User } from "../drizzle/schema";
+import type { User } from "../drizzle/schema.js";
 
 const upserts: unknown[] = [];
 vi.mock("./_core/env", () => ({
   ENV: { adminEmails: ["dr@ornek.com"] },
 }));
 vi.mock("./db", async orig => {
-  const real = await orig<typeof import("./db")>();
+  const real = await orig<typeof import("./db.js")>();
   return {
     ...real,
     upsertUser: vi.fn(async (u: { authId: string; email: string | null }) => {
@@ -26,8 +26,8 @@ vi.mock("./db", async orig => {
   };
 });
 
-const { authenticateRequest, clearAuthCache, extractBearerToken } = await import("./_core/auth");
-const { roleForEmail } = await import("./db");
+const { authenticateRequest, clearAuthCache, extractBearerToken } = await import("./_core/auth.js");
+const { roleForEmail } = await import("./db.js");
 
 const req = (authorization?: string) => ({ headers: authorization ? { authorization } : {} });
 const AUTH_ID = "11111111-1111-4111-8111-111111111111";

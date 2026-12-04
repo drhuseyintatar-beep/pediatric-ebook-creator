@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { generateContentWithAI, generateTitleWithAI } from "./contentService";
-import * as llmModule from "../_core/llm";
+import { generateContentWithAI, generateTitleWithAI } from "./contentService.js";
+import * as llmModule from "../_core/llm.js";
 
 // Mock the LLM module
 vi.mock("../_core/llm", () => ({

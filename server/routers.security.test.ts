@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { appRouter } from "./routers";
-import type { TrpcContext } from "./_core/context";
-import { RATE_LIMITS, resetRateLimits } from "./_core/rateLimit";
+import { appRouter } from "./routers.js";
+import type { TrpcContext } from "./_core/context.js";
+import { RATE_LIMITS, resetRateLimits } from "./_core/rateLimit.js";
 
 vi.mock("./_core/llm", () => ({
   invokeLLM: vi.fn(async () => ({ choices: [{ message: { content: "# Başlık\n## Bölüm\nMetin" } }] })),
@@ -55,7 +55,7 @@ vi.mock("./ebookRepo", async () => {
 
 const pdfAuthors: string[] = [];
 vi.mock("./services/exportService", async (orig) => {
-  const real = await orig<typeof import("./services/exportService")>();
+  const real = await orig<typeof import("./services/exportService.js")>();
   return {
     ...real,
     generateAndUploadPDF: vi.fn(async (input: { authorName?: string }, userId: number) => {

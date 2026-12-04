@@ -1,4 +1,4 @@
-import { invokeLLM } from "../_core/llm";
+import { invokeLLM } from "../_core/llm.js";
 
 /**
  * Dil adları — model, Türkçe yazılmış talimatlara rağmen doğru dilde yazsın diye.

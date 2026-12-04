@@ -1,11 +1,11 @@
 import { TRPCError } from "@trpc/server";
-import { systemRouter } from "./_core/systemRouter";
-import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { checkRateLimit } from "./_core/rateLimit";
+import { systemRouter } from "./_core/systemRouter.js";
+import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc.js";
+import { checkRateLimit } from "./_core/rateLimit.js";
 import { z } from "zod";
-import { generatePromo } from "./services/promoService";
-import { generateContentWithAI, generateTitleWithAI } from "./services/contentService";
-import { generateAndUploadPDF, generateAndUploadEPUB } from "./services/exportService";
+import { generatePromo } from "./services/promoService.js";
+import { generateContentWithAI, generateTitleWithAI } from "./services/contentService.js";
+import { generateAndUploadPDF, generateAndUploadEPUB } from "./services/exportService.js";
 import {
   approveEbook,
   deleteEbook,
@@ -15,9 +15,9 @@ import {
   listEbooks,
   revokeEbookReview,
   saveEbook,
-} from "./ebookRepo";
-import { BookPromo } from "@shared/types";
-import { DEFAULT_AUTHOR, SUPPORTED_LANGUAGES } from "@shared/ebook";
+} from "./ebookRepo.js";
+import { BookPromo } from "../shared/types.js";
+import { DEFAULT_AUTHOR, SUPPORTED_LANGUAGES } from "../shared/ebook.js";
 
 const languageSchema = z.enum(SUPPORTED_LANGUAGES).default("tr");
 const shortText = (max: number) => z.string().trim().max(max);

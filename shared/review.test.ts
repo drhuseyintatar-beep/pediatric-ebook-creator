@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reviewHash } from "./review";
+import { reviewHash } from "./review.js";
 
 describe("reviewHash", () => {
   it("is deterministic and sensitive to title and content", async () => {

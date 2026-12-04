@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { generatePromo } from './promoService';
-import * as llm from '../_core/llm';
-import { EbookData, BookPromo } from '../../shared/types';
+import { generatePromo } from './promoService.js';
+import * as llm from '../_core/llm.js';
+import { EbookData, BookPromo } from '../../shared/types.js';
 
 // Mock the LLM service
 vi.mock('../_core/llm', () => ({

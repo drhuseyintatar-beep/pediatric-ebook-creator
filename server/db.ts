@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import * as schema from "../drizzle/schema";
-import { InsertUser, users } from "../drizzle/schema";
-import { ENV } from "./_core/env";
+import * as schema from "../drizzle/schema.js";
+import { InsertUser, users } from "../drizzle/schema.js";
+import { ENV } from "./_core/env.js";
 
 let _db: ReturnType<typeof drizzle<typeof schema>> | null = null;
 

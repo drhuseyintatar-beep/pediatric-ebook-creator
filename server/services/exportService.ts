@@ -2,14 +2,14 @@ import { createRequire } from "node:module";
 import PDFDocument from "pdfkit";
 import JSZip from "jszip";
 import { Marked, type Token, type Tokens } from "marked";
-import { storagePut } from "../storage";
+import { storagePut } from "../storage.js";
 import {
   assembleBook,
   isRtl,
   normalizeLanguage,
   DEFAULT_AUTHOR,
   type BookPage,
-} from "@shared/ebook";
+} from "../../shared/ebook.js";
 
 const require = createRequire(import.meta.url);
 
