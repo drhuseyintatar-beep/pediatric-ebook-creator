@@ -2,8 +2,8 @@
 // Dosyalar özel (private) bir kovaya yüklenir ve kullanıcıya süreli, imzalı
 // bir indirme bağlantısı verilir. Kova herkese açık olmamalıdır.
 
-import { ENV } from "./_core/env";
-import { getSupabaseAdmin } from "./_core/supabase";
+import { ENV } from "./_core/env.js";
+import { getSupabaseAdmin } from "./_core/supabase.js";
 
 function normalizeKey(relKey: string): string {
   return relKey.replace(/^\/+/, "");

@@ -1,5 +1,5 @@
-import { invokeLLM } from "../_core/llm";
-import { BookPromo, EbookData } from "../../shared/types";
+import { invokeLLM } from "../_core/llm.js";
+import { BookPromo, EbookData } from "../../shared/types.js";
 
 const PROMO_LANGUAGES: Record<string, string> = {
   tr: "Türkçe",

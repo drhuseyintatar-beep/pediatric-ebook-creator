@@ -1,7 +1,7 @@
 import type { Request } from "express";
-import type { User } from "../../drizzle/schema";
-import * as db from "../db";
-import { getSupabaseAdmin } from "./supabase";
+import type { User } from "../../drizzle/schema.js";
+import * as db from "../db.js";
+import { getSupabaseAdmin } from "./supabase.js";
 
 /** Doğrulanmış Supabase kullanıcısının uygulamanın ihtiyaç duyduğu kısmı. */
 export type VerifiedIdentity = {

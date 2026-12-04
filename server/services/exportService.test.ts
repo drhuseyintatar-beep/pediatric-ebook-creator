@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
-import { buildEpub, buildPdf, stripEmoji } from "./exportService";
+import { buildEpub, buildPdf, stripEmoji } from "./exportService.js";
 
 const content = `# 🌙 Uyku Rehberi\n## Giriş\nŞişli, Çağlayan, İğdır — **kalın** metin.\n\n<script>alert(1)</script>\n\n## İpuçları\n- Sırt üstü yatırın`;
 

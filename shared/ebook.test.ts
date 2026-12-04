@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { assembleBook, splitIntoPages, isRtl, normalizeLanguage } from "./ebook";
+import { assembleBook, splitIntoPages, isRtl, normalizeLanguage } from "./ebook.js";
 
 const SAMPLE = `# Kolik Rehberi
 ## Giriş

@@ -1,8 +1,8 @@
 import { and, desc, eq, getTableColumns } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { ebooks, type Ebook, type InsertEbook } from "../drizzle/schema";
-import { getDb } from "./db";
-import { reviewHash, type ReviewStatus } from "@shared/review";
+import { ebooks, type Ebook, type InsertEbook } from "../drizzle/schema.js";
+import { getDb } from "./db.js";
+import { reviewHash, type ReviewStatus } from "../shared/review.js";
 
 async function requireDb() {
   const db = await getDb();
